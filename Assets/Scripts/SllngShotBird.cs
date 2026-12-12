@@ -1,14 +1,24 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D))]
 public class SlingshotBird : MonoBehaviour
 {
+    public SoundPlayer flySoundPlayer;
+    public SoundPlayer hitSoundPlayer;
+    public float followSpeed = 5f;
+
+    [Header("Intro pan")]
+    public Transform targetView;
+    public float panDuration = 1.5f;
+    public float holdTime = 1f;
+
     [Header("Slingshot")]
     public Transform anchor;
     public float maxPullDistance = 2f;
     public float launchForce = 8f;
 
-    [Header("Trajectory preview (optional)")]
+    [Header("Trajectory preview")]
     public GameObject trajectoryDotPrefab;
     public int dotCount = 15;
     public float dotSpacing = 0.08f;
@@ -17,7 +27,41 @@ public class SlingshotBird : MonoBehaviour
     private Camera cam;
     private bool isDragging;
     private bool hasLaunched;
+    private bool introPlaying;
     private GameObject[] dots;
+
+    IEnumerator Start()
+    {
+        if (targetView == null)
+            yield break;
+
+        introPlaying = true;
+
+        Vector3 home = cam.transform.position;
+        Vector3 away = new Vector3(targetView.position.x, targetView.position.y, home.z);
+
+        yield return new WaitForSeconds(0.5f);
+        yield return Pan(home, away);
+        yield return new WaitForSeconds(holdTime);
+        yield return Pan(away, home);
+
+        introPlaying = false;
+    }
+
+    IEnumerator Pan(Vector3 from, Vector3 to)
+    {
+        for (float t = 0; t < panDuration; t += Time.deltaTime)
+        {
+            cam.transform.position = Vector3.Lerp(
+                from,
+                to,
+                Mathf.SmoothStep(0f, 1f, t / panDuration)
+            );
+            yield return null;
+        }
+
+        cam.transform.position = to;
+    }
 
     void Awake()
     {
@@ -42,7 +86,7 @@ public class SlingshotBird : MonoBehaviour
 
     void OnMouseDown()
     {
-        if (hasLaunched)
+        if (hasLaunched || introPlaying)
             return;
         isDragging = true;
     }
@@ -67,7 +111,10 @@ public class SlingshotBird : MonoBehaviour
     {
         if (!isDragging)
             return;
+
+        flySoundPlayer.PlayRandomSound();
         isDragging = false;
+        hasLaunched = true;
         Launch();
     }
 
@@ -81,7 +128,6 @@ public class SlingshotBird : MonoBehaviour
     {
         hasLaunched = true;
         rb.bodyType = RigidbodyType2D.Dynamic;
-
         rb.linearVelocity = GetLaunchVelocity();
 
         HideTrajectory();
@@ -109,5 +155,29 @@ public class SlingshotBird : MonoBehaviour
             return;
         foreach (var d in dots)
             d.SetActive(false);
+    }
+
+    void LateUpdate()
+    {
+        if (!hasLaunched)
+            return;
+
+        Transform camTransform = cam.transform;
+        Vector3 target = new Vector3(
+            transform.position.x,
+            transform.position.y,
+            camTransform.position.z
+        );
+
+        camTransform.position = Vector3.Lerp(
+            camTransform.position,
+            target,
+            1f - Mathf.Exp(-followSpeed * Time.deltaTime)
+        );
+    }
+
+    void OnCollisionEnter2D(Collision2D collision)
+    {
+        hitSoundPlayer.PlayRandomSound();
     }
 }
