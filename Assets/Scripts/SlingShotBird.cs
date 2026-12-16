@@ -37,6 +37,9 @@ public class SlingshotBird : MonoBehaviour
     private Transform leftBandAnchor;
     private Transform rightBandAnchor;
 
+    public bool HasLaunched => hasLaunched;
+    public bool IsSettled => rb != null && rb.linearVelocity.sqrMagnitude < 0.04f;
+
     IEnumerator Start()
     {
         if (targetView == null)
