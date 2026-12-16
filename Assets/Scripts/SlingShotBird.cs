@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Net;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D))]
@@ -7,6 +8,10 @@ public class SlingshotBird : MonoBehaviour
     public SoundPlayer flySoundPlayer;
     public SoundPlayer hitSoundPlayer;
     public float followSpeed = 5f;
+
+    public Transform slingshotPlayerPos;
+    public LineRenderer leftLineRenderer;
+    public LineRenderer rightLineRenderer;
 
     [Header("Intro pan")]
     public Transform targetView;
@@ -29,6 +34,8 @@ public class SlingshotBird : MonoBehaviour
     private bool hasLaunched;
     private bool introPlaying;
     private GameObject[] dots;
+    private Transform leftBandAnchor;
+    private Transform rightBandAnchor;
 
     IEnumerator Start()
     {
@@ -67,6 +74,7 @@ public class SlingshotBird : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         cam = Camera.main;
+        SetupSlingshotLines();
 
         // hold the bird in place until launched
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -89,6 +97,7 @@ public class SlingshotBird : MonoBehaviour
         if (hasLaunched || introPlaying)
             return;
         isDragging = true;
+        UpdateSlingshotLines(true);
     }
 
     void OnMouseDrag()
@@ -105,6 +114,7 @@ public class SlingshotBird : MonoBehaviour
         transform.position = anchorPos + offset;
 
         ShowTrajectory(GetLaunchVelocity());
+        UpdateSlingshotLines(true);
     }
 
     void OnMouseUp()
@@ -115,7 +125,55 @@ public class SlingshotBird : MonoBehaviour
         flySoundPlayer.PlayRandomSound();
         isDragging = false;
         hasLaunched = true;
+        UpdateSlingshotLines(false);
         Launch();
+    }
+
+    void SetupSlingshotLines()
+    {
+        if (anchor == null)
+            return;
+
+        Transform slingshot = anchor.Find("Slingshot");
+        leftBandAnchor = slingshot != null ? slingshot.Find("slingshot_left") : null;
+        rightBandAnchor = slingshot != null ? slingshot.Find("slingshot_right") : null;
+
+        ConfigureLineRenderer(leftLineRenderer);
+        ConfigureLineRenderer(rightLineRenderer);
+    }
+
+    void ConfigureLineRenderer(LineRenderer lineRenderer)
+    {
+        if (lineRenderer == null)
+            return;
+
+        lineRenderer.useWorldSpace = true;
+        lineRenderer.positionCount = 2;
+        lineRenderer.startWidth = 0.2f;
+        lineRenderer.endWidth = 0.2f;
+        if (lineRenderer.sharedMaterial == null)
+            lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+        lineRenderer.enabled = false;
+    }
+
+    void UpdateSlingshotLines(bool enabled)
+    {
+        UpdateSlingshotLine(leftLineRenderer, leftBandAnchor, enabled);
+        UpdateSlingshotLine(rightLineRenderer, rightBandAnchor, enabled);
+    }
+
+    void UpdateSlingshotLine(
+        LineRenderer lineRenderer,
+        Transform bandAnchor,
+        bool enabled
+    )
+    {
+        if (lineRenderer == null || bandAnchor == null)
+            return;
+
+        lineRenderer.SetPosition(0, lineRenderer.transform.position);
+        lineRenderer.SetPosition(1, slingshotPlayerPos.position);
+        lineRenderer.enabled = enabled;
     }
 
     Vector2 GetLaunchVelocity()
